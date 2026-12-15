@@ -1,1 +1,10 @@
 Tests/
+bot/.env
+bot/users.json
+bot/payments.db*
+bot/pending_payments.*
+bot/state.db*
+bot/bot.log*
+bot/bot.lock
+bot/backups/
+__pycache__/
