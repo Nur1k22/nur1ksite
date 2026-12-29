@@ -262,6 +262,12 @@ class AdminTest(Base):
         self.tap("ad:revokeok:1", ADMIN)
         self.assertFalse(self.bot.billing.is_granted(1))
 
+    def test_malformed_id_is_asked_again(self):
+        for wrong in ("²", "9" * 25):
+            self.say(f"/grant {wrong}", ADMIN)
+            self.assertIn("Нужен числовой ID", self.api.texts()[-1])
+        self.assertEqual(self.bot.billing.grants(), [])
+
     def test_refund_needs_confirmation(self):
         self.use_trial()
         self.activate("ch9")

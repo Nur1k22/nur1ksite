@@ -1,6 +1,7 @@
 """Админ-панель: доступ без оплаты, возвраты, сверка платежей, состояние бота."""
 import html
 import logging
+import re
 import shutil
 import time
 from pathlib import Path
@@ -80,7 +81,7 @@ class AdminPanel:
         self.show(user_id, ASK[action], [BACK])
 
     def admin_id_entered(self, user_id, action, text):
-        if not text.isdigit():
+        if not re.fullmatch(r"[0-9]{1,16}", text):  # ID в Telegram не длиннее 52 бит
             self.state(user_id).ask = action
             return self.show(user_id, "Нужен числовой ID (только цифры). Пришлите ещё раз.", [BACK])
         target = int(text)

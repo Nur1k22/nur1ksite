@@ -35,8 +35,8 @@ body::after{
 .cards{
   display:flex;flex-direction:column;gap:14px;width:100%;max-width:480px;
 }
-/* NOTE: открывайте через локальный сервер (напр. python -m http.server),
-   иначе браузер заблокирует загрузку файлов по политике CORS */
+/* Подсказка видна, только если страница открыта с диска (file://):
+   браузер тогда блокирует загрузку баз по политике CORS */
 .card-note{
   max-width:480px;font-size:11px;line-height:1.6;color:var(--muted);
   text-align:center;letter-spacing:.5px;
@@ -61,7 +61,7 @@ body::after{
 .card-label{
   font-family:'Playfair Display',serif;
   font-size:15px;letter-spacing:2px;
-  color:var(--text);
+  color:var(--text);text-align:left;
 }
 .card-right{display:flex;align-items:center;gap:12px}
 .card-count{
@@ -77,12 +77,12 @@ body::after{
   position:fixed;inset:0;z-index:1000;
   background:var(--bg);
   display:flex;flex-direction:column;
-  opacity:0;pointer-events:none;
+  opacity:0;pointer-events:none;visibility:hidden;
   transform:translateY(18px);
-  transition:opacity .35s cubic-bezier(.4,0,.2,1), transform .35s cubic-bezier(.4,0,.2,1);
+  transition:opacity .35s cubic-bezier(.4,0,.2,1), transform .35s cubic-bezier(.4,0,.2,1), visibility 0s .35s;
 }
 .overlay.open{
-  opacity:1;pointer-events:all;transform:translateY(0);
+  opacity:1;pointer-events:all;transform:translateY(0);visibility:visible;transition-delay:0s;
 }
 .overlay-header{
   display:flex;align-items:center;justify-content:space-between;
@@ -163,7 +163,7 @@ body::after{
     <div class="home-title">Вопросы и правильные ответы</div>
   </div>
   <div class="cards" id="cards"></div>
-  <div class="card-note">
+  <div class="card-note" id="local-note" hidden>
     Открывайте через локальный сервер, например: <code>python -m http.server</code><br>
     затем перейдите по адресу <code>http://localhost:8000</code>
   </div>
@@ -265,7 +265,7 @@ SECTIONS.forEach((section, index) => {
   overlay.innerHTML =
     `<div class="overlay-header">` +
       `<div class="overlay-title-wrap">` +
-        `<button class="overlay-back" id="back-${index}">←</button>` +
+        `<button class="overlay-back" id="back-${index}" aria-label="Назад">←</button>` +
         `<span class="overlay-title">${section.label}</span>` +
         `<span class="overlay-count" id="oc-${index}">...</span>` +
       `</div>` +
@@ -337,8 +337,13 @@ function openOverlay(index) {
   const overlay = document.querySelector(`.overlay[data-i="${index}"]`);
   overlay.classList.add('open');
   document.getElementById('home').style.visibility = 'hidden';
+  document.getElementById(`back-${index}`).focus();
 
   if (!rendered[index]) {
+    if (cache[index] && cache[index].error) { // прошлая загрузка не удалась — пробуем снова
+      cache[index] = null;
+      loadFile(SECTIONS[index].file, index);
+    }
     const data = cache[index];
     if (!data) {
       const body = document.getElementById(`body-${index}`);
@@ -362,9 +367,8 @@ function showContent(index) {
     body.innerHTML = `<div class="error">
       Не удалось загрузить файл: <strong>${data.url}</strong><br><br>
       Ошибка: ${data.error}<br><br>
-      Убедитесь, что файл доступен по этому пути, и что сайт открыт через http-сервер (CORS).
+      Проверьте подключение к интернету, вернитесь назад и откройте раздел ещё раз.
     </div>`;
-    rendered[index] = true;
   } else if (data) {
     renderQuestions(data, index);
   }
@@ -374,8 +378,16 @@ function closeOverlay(index) {
   const overlay = document.querySelector(`.overlay[data-i="${index}"]`);
   overlay.classList.remove('open');
   document.getElementById('home').style.visibility = 'visible';
+  document.querySelector(`.card-btn[data-i="${index}"]`).focus();
   overlay.querySelector('.overlay-body').scrollTop = 0;
 }
+
+document.addEventListener('keydown', e => {
+  const open = e.key === 'Escape' && document.querySelector('.overlay.open');
+  if (open) closeOverlay(Number(open.dataset.i));
+});
+
+if (location.protocol === 'file:') document.getElementById('local-note').hidden = false;
 
 // === Предзагрузка всех баз при старте ======================================
 SECTIONS.forEach((section, i) => loadFile(section.file, i));
